@@ -300,3 +300,9 @@ floor shares and a nonnegative carry. Type totals change only by exact owner
 deltas, and never independently normalize aggregate carry. Positive debt is
 never silently forgiven as dust. Full repayment removes all shares, carry and
 principal, and only principal repayment burns tokens.
+
+## Hybrid Xian accounts
+
+The deployment owner can be loaded from an encrypted Xian active credential. Set `XIAN_ACTIVE_BACKUP_FILE`, `XIAN_BACKUP_PASSWORD` and the intended `XIAN_CHAIN_ID`, and clear `XIAN_WALLET_PRIVATE_KEY`. The bootstrap uses this same owner for each transaction in the bundle.
+
+For a historical credential without a wire-policy marker, set `XIAN_ACCOUNT_POLICY_VERSION` to the confirmed chain policy (`1` or `2`). A native credential generated for policy 2 carries its own marker. Keep the offline master and recovery material separate from the active signer.
