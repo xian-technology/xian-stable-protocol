@@ -208,7 +208,7 @@ The bootstrap validates `contract-bundle.json` before connecting to the node,
 loads the verified sources once, and follows the bundle's deployment order.
 Use `--bundle` to select another validated bundle. Product-specific
 constructor settings remain in the bootstrap script. The `deploy` group includes
-`xian-tech-cli` for shared validation and `xian-tech-py>=0.5.3,<0.6` for source
+`xian-tech-cli>=0.3.0,<0.4` for shared validation and `xian-tech-py[hybrid]>=0.6.0,<0.7` for source
 submission.
 
 Every deployment and configuration write supplies its simulated chi plus the SDK
