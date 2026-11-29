@@ -14,7 +14,7 @@ dependencies = ["xian-tech-contracting>=1.1.4,<2"]
 
 [dependency-groups]
 dev = ["pytest>=9.0.3,<10", "ruff>=0.15.12,<0.16"]
-deploy = ["xian-tech-py[hybrid]>=0.6.0,<0.7", "xian-tech-cli>=0.3.0,<0.4"]
+deploy = ["xian-tech-py[hybrid]>=0.6.0,<0.8", "xian-tech-cli>=0.3.0,<0.5"]
 
 [tool.setuptools]
 py-modules = []
