@@ -207,9 +207,10 @@ manifests and node setup stay in `xian-configs`; protocol deployment stays here.
 The bootstrap validates `contract-bundle.json` before connecting to the node,
 loads the verified sources once, and follows the bundle's deployment order.
 Use `--bundle` to select another validated bundle. Product-specific
-constructor settings remain in the bootstrap script. The `deploy` group includes
-`xian-tech-cli>=0.3.0,<0.4` for shared validation and `xian-tech-py[hybrid]>=0.6.0,<0.7` for source
-submission.
+constructor settings remain in the bootstrap script. The `deploy` group uses
+the sibling CLI for shared validation and the sibling Python SDK for submission.
+Each write requires a successful finalized receipt before bootstrap continues.
+Check the receipt of an unresolved transaction before rerunning bootstrap.
 
 Every deployment and configuration write supplies its simulated chi plus the SDK
 margin. Set `XIAN_STABLE_DEPLOY_CHI` or `XIAN_STABLE_TX_CHI` only for a profile

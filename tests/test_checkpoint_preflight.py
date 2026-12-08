@@ -87,23 +87,27 @@ def test_bootstrap_operator_identity_and_quorum_warning(monkeypatch, capsys):
 
 
 @pytest.mark.parametrize(
-    "failure", ["not_submitted", "rejected", "not_finalized", "receipt_failed"]
+    ("submitted", "admission", "finalized", "receipt", "error"),
+    [
+        (False, "unknown", False, None, "not submitted"),
+        (True, "rejected", False, None, "rejected"),
+        (True, "unknown", False, None, "ABC123.*may still execute"),
+        (True, "accepted", True, None, "no receipt"),
+        (True, "accepted", True, SimpleNamespace(success=False, message="reverted"), "reverted"),
+    ],
 )
-def test_bootstrap_stops_on_an_unsuccessful_write(failure):
+def test_bootstrap_stops_on_an_unsuccessful_write(submitted, admission, finalized, receipt, error):
     bootstrap = _load_bootstrap_module()
     value = SimpleNamespace(
-        submitted=True, accepted=True, finalized=True, receipt=None, message="failed"
+        submitted=submitted,
+        admission=admission,
+        finalized=finalized,
+        receipt=receipt,
+        message="failed",
+        tx_hash="ABC123",
     )
-    if failure == "not_submitted":
-        value.submitted = False
-    if failure == "rejected":
-        value.accepted = False
-    if failure == "not_finalized":
-        value.finalized = False
-    if failure == "receipt_failed":
-        value.receipt = SimpleNamespace(success=False, message="failed")
-    with pytest.raises(RuntimeError, match="failed|rejected|submitted|finalized"):
-        bootstrap._ensure_submission_succeeded(value, "bootstrap write")
+    with pytest.raises(RuntimeError, match=error):
+        bootstrap._confirmed_tx_hash(value, "bootstrap write")
 
 
 def test_single_reporter_bootstrap_does_not_claim_more_reports_are_needed(monkeypatch, capsys):

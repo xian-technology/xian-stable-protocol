@@ -53,9 +53,9 @@ class FakeClient:
         }
         return SimpleNamespace(
             submitted=True,
-            accepted=True,
+            admission="unknown",
             finalized=True,
-            receipt=None,
+            receipt=SimpleNamespace(success=True, tx_hash="ABC123", message=None),
             message=None,
             tx_hash="ABC123",
         )

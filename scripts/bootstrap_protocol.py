@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import argparse
-import inspect
 import json
 import os
 import sys
@@ -142,25 +141,23 @@ def _require_user_contract_name(label: str, value: str) -> None:
     raise RuntimeError(f"{label} must start with 'con_' on current Xian networks; got {value!r}.")
 
 
-def _ensure_submission_succeeded(
-    submission: TransactionSubmission, action: str
-) -> TransactionSubmission:
-    if not submission.submitted:
-        raise RuntimeError(f"{action} was not submitted: {submission.message}")
-    if submission.accepted is False:
-        raise RuntimeError(f"{action} was rejected: {submission.message}")
+def _confirmed_tx_hash(submission: TransactionSubmission, action: str) -> str:
     if not submission.finalized:
-        raise RuntimeError(f"{action} was not finalized: {submission.message}")
-    if submission.receipt is not None and not submission.receipt.success:
-        raise RuntimeError(f"{action} failed: {submission.receipt.message}")
-    return submission
-
-
-def _budget_kwargs(callable_obj: Any, value: int | None) -> dict[str, int | None]:
-    parameters = inspect.signature(callable_obj).parameters
-    if "chi" in parameters:
-        return {"chi": value}
-    raise RuntimeError("write method does not expose chi parameter")
+        if submission.admission == "rejected":
+            raise RuntimeError(f"{action} was rejected: {submission.message}")
+        if not submission.submitted:
+            raise RuntimeError(f"{action} was not submitted: {submission.message}")
+        raise RuntimeError(
+            f"{action} ({submission.tx_hash}) may still execute. Check its receipt before retrying."
+        )
+    receipt = submission.receipt
+    if receipt is None:
+        raise RuntimeError(f"{action} finalized with no receipt")
+    if not receipt.success:
+        raise RuntimeError(f"{action} failed: {receipt.message}")
+    if not receipt.tx_hash:
+        raise RuntimeError(f"{action} receipt has no transaction hash")
+    return receipt.tx_hash
 
 
 def _bool_state(
@@ -181,17 +178,16 @@ def _send(
     chi: int | None,
     **kwargs: Any,
 ) -> str:
-    result = _ensure_submission_succeeded(
+    return _confirmed_tx_hash(
         contract.send(
             function,
-            **_budget_kwargs(contract.send, chi),
+            chi=chi,
             mode="checktx",
             wait_for_tx=True,
             **kwargs,
         ),
         action,
     )
-    return result.tx_hash or ""
 
 
 def _load_config(wallet: Wallet) -> BootstrapConfig:
@@ -312,18 +308,18 @@ def _deploy_contract(
 ) -> tuple[Any, bool]:
     existing_source = client.get_contract_source(name)
     if existing_source is None:
-        result = _ensure_submission_succeeded(
+        tx_hash = _confirmed_tx_hash(
             client.deploy_contract(
                 name=name,
                 source=source,
                 args=args,
-                **_budget_kwargs(client.deploy_contract, chi),
+                chi=chi,
                 mode="checktx",
                 wait_for_tx=True,
             ),
             f"deploy {name}",
         )
-        print(f"Deployed {name}: {result.tx_hash}")
+        print(f"Deployed {name}: {tx_hash}")
         return client.contract(name), True
     print(f"{name} already exists; skipping deployment.")
     return client.contract(name), False
