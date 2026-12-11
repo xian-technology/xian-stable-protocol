@@ -108,6 +108,31 @@ def test_deploy_contract_skips_existing_contract():
     assert client.deployed is None
 
 
+def test_governance_handoff_skips_a_transfer_already_proposed_to_the_target(monkeypatch):
+    bootstrap = _load_bootstrap_module()
+    config = bootstrap._load_config(SimpleNamespace(public_key="a" * 64))
+    target = config.governance_contract_name
+    oracle_name = config.oracle_contract_name
+    savings_name = config.savings_contract_name
+    state = {
+        (oracle_name, "governor"): config.operator_address,
+        (oracle_name, "proposed_governor"): target,
+        (savings_name, "governor"): config.operator_address,
+    }
+    client = SimpleNamespace(get_state=lambda contract, field: state.get((contract, field)))
+    sent = []
+
+    def send(contract, function, action, **kwargs):
+        sent.append((contract, function, kwargs["new_governor"]))
+        return "confirmed"
+
+    monkeypatch.setattr(bootstrap, "_send", send)
+    assert bootstrap._maybe_start_governance_handoff(
+        client, {oracle_name: "oracle", savings_name: "savings"}, config
+    ) == ["confirmed"]
+    assert sent == [("savings", "start_governance_transfer", target)]
+
+
 @pytest.fixture
 def bundle_copy(tmp_path):
     shutil.copy(ROOT / "contract-bundle.json", tmp_path / "contract-bundle.json")

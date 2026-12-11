@@ -85,6 +85,7 @@ operator workflow:
 - the default vault type is only created when vault type `1` does not exist
 - fee-routing targets on `con_vaults` and `con_psm` are re-applied explicitly
 - oracle asset configuration is re-applied explicitly
+- an existing pending handoff to the chain governance contract is left in place
 
 The script does **not** try to mutate an existing vault type in place. If
 vault type `1` already exists, the script reports that and leaves it unchanged.

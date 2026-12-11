@@ -499,9 +499,12 @@ def _maybe_start_governance_handoff(
     config: BootstrapConfig,
 ) -> list[str]:
     tx_hashes: list[str] = []
+    target = config.governance_contract_name
     for contract_name, contract in contracts.items():
-        current_governor = client.get_state(contract_name, "governor")
-        if current_governor == config.governance_contract_name:
+        if (
+            client.get_state(contract_name, "governor") == target
+            or client.get_state(contract_name, "proposed_governor") == target
+        ):
             continue
         tx_hashes.append(
             _send(
@@ -509,7 +512,7 @@ def _maybe_start_governance_handoff(
                 "start_governance_transfer",
                 f"start governance transfer for {contract_name}",
                 chi=config.tx_chi,
-                new_governor=config.governance_contract_name,
+                new_governor=target,
             )
         )
     return tx_hashes
