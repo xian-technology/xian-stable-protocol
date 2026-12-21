@@ -1,7 +1,7 @@
 from decimal import Decimal
 
 import pytest
-from xian_runtime_types.time import Datetime
+from xian_runtime_types.time import Datetime, Timedelta
 
 
 @pytest.mark.parametrize("vault_type_id", [-1, 999])
@@ -66,7 +66,8 @@ def test_create_and_close_vault_routes_fees_to_savings_and_surplus(protocol):
     vault_type = protocol.vaults.get_vault_type(vault_type_id=protocol.vault_type_id)
 
     assert returned_collateral == 100
-    assert protocol.savings.total_assets() - saved == pytest.approx(4)
+    assert protocol.savings.total_assets() == saved
+    assert protocol.savings.locked_assets() == pytest.approx(4)
     assert vault_type["surplus_buffer"] == pytest.approx(1)
     assert protocol.stable_token.balance_of(address="alice") == pytest.approx(5)
     assert protocol.collateral_token.balance_of(address="alice") == pytest.approx(1_000)
@@ -93,9 +94,16 @@ def test_fees_route_to_treasury_while_savings_has_no_depositors(protocol):
     assert protocol.stable_token.balance_of(address="treasury") == pytest.approx(4)
 
 
-def test_savings_contract_must_expose_share_supply(protocol):
+def test_savings_contract_must_expose_share_supply_and_record_income(protocol):
     with pytest.raises(AssertionError, match="savings contract"):
         protocol.vaults.set_savings_contract(target_contract="con_oracle", signer="governor")
+    protocol.client.submit(
+        "@export\ndef total_supply():\n    return 1\n", name="con_unvested_savings"
+    )
+    with pytest.raises(AssertionError, match="record_income"):
+        protocol.vaults.set_savings_contract(
+            target_contract="con_unvested_savings", signer="governor"
+        )
 
     protocol.vaults.set_savings_contract(target_contract="", signer="governor")
     protocol.vaults.set_savings_contract(target_contract="con_savings", signer="governor")
@@ -327,6 +335,9 @@ def test_surplus_can_cover_bad_debt_and_recapitalization_adds_buffer(protocol):
     assert swept == pytest.approx(10)
     assert vault_type["bad_debt"] == 0
     assert vault_type["surplus_buffer"] == 0
+    assert protocol.savings.locked_assets() == pytest.approx(10)  # the sweep
+    protocol.client.environment.update({"now": auction_end["now"] + Timedelta(days=7)})
+    assert protocol.savings.locked_assets() == 0
     assert protocol.savings.total_assets() - saved == pytest.approx(14)
 
 

@@ -225,9 +225,10 @@ def stable_token():
 
 def require_savings_contract(name: str):
     if name != "":
-        assert importlib.has_export(name, "total_supply"), (
-            "savings contract must export total_supply."
-        )
+        for export in ("total_supply", "record_income"):
+            assert importlib.has_export(name, export), (
+                "savings contract must export total_supply and record_income."
+            )
 
 
 def oracle():
@@ -729,14 +730,22 @@ def route_fee_income(vault_type_id: int, amount: Any):
     if distributed_amount <= 0:
         return
 
-    destination = fee_destination()
-    if destination != ctx.this:
-        stable_token().transfer(amount=distributed_amount, to=destination)
+    send_income(distributed_amount)
 
     vault_types[vault_type_id, "fees_distributed"] = (
         vault_type_value(vault_type_id, "fees_distributed", 0)
         + distributed_amount
     )
+
+
+def send_income(amount: Any):
+    destination = fee_destination()
+    if destination != ctx.this:
+        stable_token().transfer(amount=amount, to=destination)
+    if destination == savings_contract.get():
+        # Savings unlocks new income over time; start the clock now.
+        importlib.import_module(destination).record_income()
+    return destination
 
 
 def fee_destination():
@@ -1875,10 +1884,8 @@ def sweep_surplus(vault_type_id: int, amount: Any = None):
     assert amount > 0, "amount must be positive."
     assert amount <= available, "amount exceeds surplus buffer."
 
-    destination = fee_destination()
     vault_types[vault_type_id, "surplus_buffer"] = available - amount
-    if destination != ctx.this:
-        stable_token().transfer(amount=amount, to=destination)
+    destination = send_income(amount)
 
     SurplusSweptEvent(
         {

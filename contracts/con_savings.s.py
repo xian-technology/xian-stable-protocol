@@ -1,15 +1,24 @@
 # Virtual shares and assets (ERC-4626 style offset). They price an empty vault
-# at one asset per share and absorb assets that arrive without a depositor, so a
-# donation cannot inflate the share price against the next depositor and the
-# first depositor cannot claim assets held before any deposit.
+# at one asset per share, so a donation cannot inflate the share price against
+# the next depositor.
 DECIMAL_SCALE = 10**30
 VIRTUAL_UNITS = 10**18  # 10**-12 assets and shares, expressed in 10**-30 units
+# New income unlocks linearly over this period (profit locking). Shares are
+# priced on unlocked assets only, so a deposit placed just before a fee lump
+# earns only the part released while it stays.
+VESTING_SECONDS = 7 * 24 * 60 * 60
 
 balances = Hash(default_value=0)
 approvals = Hash(default_value=0)
 metadata = Hash(default_value=None)
 
 share_supply = Variable()
+# Assets the vault has seen: anything held above this is unrecorded income.
+recorded_assets = Variable()
+# Income still locked at vesting_start; it unlocks linearly until vesting_end.
+vesting_amount = Variable()
+vesting_start = Variable()
+vesting_end = Variable()
 stable_token_contract = Variable()
 governor = Variable()
 proposed_governor = Variable()
@@ -94,6 +103,10 @@ def seed(
     governor.set(resolved_governor)
     proposed_governor.set(None)
     share_supply.set(0)
+    recorded_assets.set(0)
+    vesting_amount.set(0)
+    vesting_start.set(now)
+    vesting_end.set(now)
 
     metadata["token_name"] = token_name
     metadata["token_symbol"] = token_symbol
@@ -129,8 +142,51 @@ def current_share_supply():
     return supply
 
 
+def locked_remainder():
+    # Round the locked part up so unlocked assets never exceed what is held.
+    amount = vesting_amount.get()
+    end = vesting_end.get()
+    if amount <= 0 or now >= end:
+        return 0
+    units = mul_div_ceil(scaled_units(amount), (end - now).seconds, (end - vesting_start.get()).seconds)
+    return units / DECIMAL_SCALE
+
+
+def vesting_lock():
+    # Held assets and the locked income at `now`, counting unrecorded income
+    # as a new lock. The unlock time is the amount-weighted mean of the time
+    # left and a full period, so dust income cannot postpone a large unlock.
+    held = stable_token().balance_of(address=ctx.this)
+    if current_share_supply() == 0:
+        # Nobody owns held assets yet; they vest to the next savers.
+        return {"held": held, "locked": held, "end": now + datetime.timedelta(seconds=VESTING_SECONDS)}
+    locked = locked_remainder()
+    income = held - recorded_assets.get()
+    if income <= 0:
+        return {"held": held, "locked": locked, "end": vesting_end.get()}
+    left = 0
+    if locked > 0:
+        left = (vesting_end.get() - now).seconds
+    total = locked + income
+    seconds = (scaled_units(locked) * left + scaled_units(income) * VESTING_SECONDS) // scaled_units(total)
+    return {"held": held, "locked": total, "end": now + datetime.timedelta(seconds=seconds)}
+
+
+def record_vesting():
+    lock = vesting_lock()
+    recorded_assets.set(lock["held"])
+    vesting_amount.set(lock["locked"])
+    vesting_start.set(now)
+    vesting_end.set(lock["end"])
+    return lock
+
+
+def unlocked_assets(lock):
+    return lock["held"] - lock["locked"]
+
+
 def current_total_assets():
-    return stable_token().balance_of(address=ctx.this)
+    return unlocked_assets(vesting_lock())
 
 
 @export
@@ -175,6 +231,18 @@ def total_supply():
 @export
 def total_assets():
     return current_total_assets()
+
+
+@export
+def locked_assets():
+    return vesting_lock()["locked"]
+
+
+@export
+def record_income():
+    # Start unlocking income that arrived since the last record. Vault fee
+    # routing calls this; anyone may call it.
+    return record_vesting()["locked"]
 
 
 @export
@@ -231,9 +299,11 @@ def deposit(assets: Any):
     assert isinstance(assets, (int, decimal)), "assets must be numeric."
     assert assets > 0, "assets must be positive."
 
-    shares = preview_deposit(assets=assets)
+    lock = record_vesting()
+    shares = convert(assets, current_share_supply(), unlocked_assets(lock))
     assert shares > 0, "Deposit would mint zero shares."
     stable_token().transfer_from(amount=assets, to=ctx.this, main_account=ctx.caller)
+    recorded_assets.set(lock["held"] + assets)
     balances[ctx.caller] += shares
     share_supply.set(current_share_supply() + shares)
     metadata["total_supply"] = current_share_supply()
@@ -249,7 +319,9 @@ def withdraw(shares: Any):
     assert shares > 0, "shares must be positive."
     assert balances[ctx.caller] >= shares, "Not enough shares."
 
-    assets = preview_redeem(shares=shares)
+    lock = record_vesting()
+    assets = convert(shares, unlocked_assets(lock), current_share_supply())
+    recorded_assets.set(lock["held"] - assets)
     balances[ctx.caller] -= shares
     share_supply.set(current_share_supply() - shares)
     metadata["total_supply"] = current_share_supply()

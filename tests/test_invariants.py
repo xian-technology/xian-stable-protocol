@@ -192,7 +192,8 @@ def test_fee_accrual_routes_and_accounts_for_every_minted_token(
     )
 
     vault_type = protocol.vaults.get_vault_type(vault_type_id=protocol.vault_type_id)
-    assert float(protocol.savings.total_assets() - saved) == pytest.approx(expected_fee * 0.8)
+    routed = protocol.stable_token.balance_of(address="con_savings") - saved
+    assert float(routed) == pytest.approx(expected_fee * 0.8)
     assert float(vault_type["surplus_buffer"]) == pytest.approx(expected_fee * 0.2)
     assert float(vault_type["live_principal_outstanding"]) == pytest.approx(0)
     assert float(vault_type["live_debt_outstanding"]) == pytest.approx(0)

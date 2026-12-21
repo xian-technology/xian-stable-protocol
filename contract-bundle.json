@@ -30,7 +30,7 @@
       "name": "con_savings",
       "role": "savings",
       "path": "contracts/con_savings.s.py",
-      "sha256": "1e9250cdb3f1bb90d04f91bf0feb65f97ddad04e8514b32bb26b511f13d9666b",
+      "sha256": "b9ab2cc1c28045ad61b51a3856bdd4eb1e5f362c066403e2d1c9c6276d13f19f",
       "deploy_order": 30,
       "default_chi": 40000
     },
@@ -38,7 +38,7 @@
       "name": "con_vaults",
       "role": "vaults",
       "path": "contracts/con_vaults.s.py",
-      "sha256": "d8ae83ec5e2e97d8c958bc0cedaf3b98681513fabfcc9fe224791d96ba334d7a",
+      "sha256": "22f61a4bf94b35ec906cc0142610ddca437f96847468371a8e49d532581d2206",
       "deploy_order": 40,
       "default_chi": 100000
     },

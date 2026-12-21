@@ -125,14 +125,28 @@ snapshot and runs for another `auction_duration_seconds`.
 
 The savings vault prices shares with a small virtual share/asset offset
 (ERC-4626 style), so direct donations cannot inflate the share price against
-the next depositor and the first depositor cannot claim assets that arrived
-before any deposit. Deposit and redemption previews use exact integer units
+the next depositor. Deposit and redemption previews use exact integer units
 and round down once at 30 decimal places. A first deposit into an empty vault
 mints one share per asset, including the smallest fixed-decimal unit.
+
+New savings income unlocks linearly over 7 days (`VESTING_SECONDS`, a
+contract constant). Shares are priced on unlocked assets only
+(`total_assets()`; the rest is `locked_assets()`), so the share price rises
+smoothly and a deposit placed just before a fee payment earns only the part
+released while it stays. Income arriving during an unlock is added to the
+locked remainder; the new unlock time is the amount-weighted mean of the time
+left and a full period, so small payments cannot postpone a large unlock.
+`con_vaults` calls `record_income()` when it pays fees or sweeps surplus into
+savings; income sent any other way starts unlocking at the next deposit,
+withdrawal or `record_income()` call (anyone may call it) and counts as
+locked until then. While no shares exist, everything the vault holds is
+locked again and unlocks to the next savers. Locked amounts round up, so the
+vault never pays out more than it holds.
+
 Vault fee income and swept surplus go to `con_savings`
 only while it has depositors; otherwise they go to the treasury (or the
 governor). `set_savings_contract` accepts only contracts that export
-`total_supply`.
+`total_supply` and `record_income`.
 
 Recapitalization accepts only existing vault types. Inactive types can still
 receive recapitalization so disabling new borrowing does not prevent recovery.
@@ -175,7 +189,7 @@ Day-2 governance-managed surface includes:
   - `con_oracle.s.py` — governed multi-reporter oracle with freshness and
     quorum controls.
   - `con_savings.s.py` — share-based savings vault whose share price
-    increases when fees are routed in.
+    rises as routed fees unlock over 7 days.
   - `con_vaults.s.py` — CDP engine: vault types, borrowing, debt-share
     accrual, partial liquidation, auctions, and bad-debt handling.
   - `con_psm.s.py` — peg-stability module that mints and redeems against
@@ -238,7 +252,8 @@ The tests cover:
 - oracle reporter, quorum, medianization, and freshness behavior
 - savings share accounting (deposits that round to zero shares are rejected
   before moving assets; donations cannot inflate shares against later
-  depositors)
+  depositors; income unlocks linearly, so a deposit just before a fee
+  payment earns only what is released while it stays)
 - vault creation, closing, fee accrual, collateral withdrawals, and
   debt-share accounting (stability-fee changes accrue the old rate first,
   so a new fee applies only from the change time)

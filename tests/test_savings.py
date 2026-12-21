@@ -1,6 +1,7 @@
 from decimal import Decimal
 
 import pytest
+from xian_runtime_types.time import Datetime, Timedelta
 
 
 def test_savings_deposit_and_withdraw(protocol):
@@ -16,13 +17,19 @@ def test_savings_deposit_and_withdraw(protocol):
     assert protocol.savings.total_supply() == 0
 
 
-def test_savings_share_price_rises_when_rewards_arrive(protocol):
+def test_savings_share_price_rises_as_rewards_unlock(protocol):
+    start = Datetime(2026, 1, 1)
     protocol.stable_token.mint(amount=100, to="alice", signer="governor")
     protocol.stable_token.approve(amount=100, to="con_savings", signer="alice")
     protocol.savings.deposit(assets=100, signer="alice")
 
     protocol.stable_token.mint(amount=20, to="con_savings", signer="governor")
+    protocol.savings.record_income(environment={"now": start})
 
+    assert protocol.savings.share_price() == 1
+    protocol.client.environment.update({"now": start + Timedelta(hours=84)})
+    assert protocol.savings.share_price() == pytest.approx(Decimal("1.1"))
+    protocol.client.environment.update({"now": start + Timedelta(days=7)})
     assert protocol.savings.share_price() == pytest.approx(Decimal("1.2"))
     redeemed = protocol.savings.withdraw(shares=50, signer="alice")
     assert redeemed == pytest.approx(60)
@@ -51,7 +58,7 @@ def test_donation_cannot_inflate_shares_against_the_next_depositor(protocol):
     assert attacker_assets < 1
 
 
-def test_first_depositor_cannot_claim_assets_held_before_any_deposit(protocol):
+def test_assets_held_before_any_deposit_only_unlock_over_time(protocol):
     protocol.stable_token.mint(amount=1000, to="con_savings", signer="governor")
     protocol.stable_token.mint(amount=1000, to="alice", signer="governor")
     protocol.stable_token.approve(amount=1000, to="con_savings", signer="alice")
@@ -60,6 +67,7 @@ def test_first_depositor_cannot_claim_assets_held_before_any_deposit(protocol):
     redeemed = protocol.savings.withdraw(shares=shares, signer="alice")
 
     assert redeemed == pytest.approx(1000)
+    assert protocol.savings.locked_assets() == pytest.approx(1000)
 
 
 def test_deposit_rejects_assets_that_round_to_zero_shares(protocol):
@@ -70,6 +78,8 @@ def test_deposit_rejects_assets_that_round_to_zero_shares(protocol):
     protocol.stable_token.approve(amount=1, to="con_savings", signer="alice")
     protocol.savings.deposit(assets=1, signer="alice")
     protocol.stable_token.mint(amount=1, to="con_savings", signer="governor")
+    protocol.savings.record_income()
+    protocol.client.environment.update({"now": Datetime(2026, 1, 8)})
     protocol.stable_token.mint(amount=tiny, to="bob", signer="governor")
     protocol.stable_token.approve(amount=tiny, to="con_savings", signer="bob")
 
