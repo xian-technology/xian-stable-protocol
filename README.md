@@ -123,6 +123,11 @@ collateral minus the liquidation bonus. An auction that ends without bids can
 be restarted by anyone with `restart_auction(vault_id)`; it keeps the debt
 snapshot and runs for another `auction_duration_seconds`.
 
+`get_liquidation_quote(vault_id)` reports `partial_possible` only when
+`liquidate_fast` would succeed: the vault is below its liquidation ratio and the
+remaining debt stays at or above `min_debt`. If only the second condition fails,
+`liquidate` still accepts a repayment of the whole debt.
+
 The savings vault prices shares with a small virtual share/asset offset
 (ERC-4626 style), so direct donations cannot inflate the share price against
 the next depositor. Deposit and redemption previews use exact integer units

@@ -159,6 +159,44 @@ def test_fast_liquidation_performs_partial_cure(protocol):
     )
 
 
+@pytest.mark.parametrize(
+    ("price", "possible", "refusal"),
+    [
+        ("0.95", False, "above liquidation threshold"),
+        ("0.88", False, "above liquidation threshold"),
+        ("0.85", False, "below min_debt"),
+        ("0.85", True, None),
+    ],
+)
+def test_quote_promises_only_a_partial_liquidation_that_succeeds(
+    protocol, price, possible, refusal
+):
+    vault_id = protocol.vaults.create_vault(
+        vault_type_id=protocol.vault_type_id, collateral_amount=150, debt_amount=100, signer="alice"
+    )
+    protocol.vaults.set_vault_type_limits(
+        vault_type_id=protocol.vault_type_id,
+        debt_ceiling=10**6,
+        min_debt=1 if possible else 90,
+        signer="governor",
+    )
+    protocol.oracle.submit_price(asset="COL", price=Decimal(price), signer="governor")
+    protocol.stable_token.mint(amount=100, to="bob", signer="governor")
+    protocol.stable_token.approve(amount=100, to="con_vaults", signer="bob")
+
+    quote = protocol.vaults.get_liquidation_quote(vault_id=vault_id)
+    assert quote["partial_possible"] is possible
+    if possible:
+        protocol.vaults.liquidate_fast(vault_id=vault_id, signer="bob")
+        return
+    with pytest.raises(AssertionError, match=refusal):
+        protocol.vaults.liquidate_fast(vault_id=vault_id, signer="bob")
+    if refusal == "below min_debt":
+        # Repaying everything leaves no debt below the minimum, so it stays possible.
+        protocol.vaults.liquidate(vault_id=vault_id, repay_amount=quote["debt"], signer="bob")
+        assert protocol.vaults.get_vault(vault_id=vault_id)["open"] is False
+
+
 def test_auction_can_be_cured_by_owner_before_bids(protocol):
     vault_id = protocol.vaults.create_vault(
         vault_type_id=protocol.vault_type_id,
