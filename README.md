@@ -71,10 +71,11 @@ uv sync --locked --group dev --group deploy
 uv run --group deploy pytest -q
 ```
 
-Deploy to a local network, with sample collateral and reserve tokens:
+Deploy to a [local network](docs/DEPLOYMENT.md#recommended-local-flow), with sample
+collateral and reserve tokens:
 
 ```bash
-export XIAN_NODE_URL=http://127.0.0.1:26657
+export XIAN_NODE_URL=http://127.0.0.1:37000
 export XIAN_WALLET_PRIVATE_KEY=...   # funded; must match the initial governor
 uv run --group deploy python scripts/bootstrap_protocol.py --no-start-governance-handoff
 ```

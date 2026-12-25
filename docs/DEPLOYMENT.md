@@ -7,7 +7,7 @@ product.
 
 The Xian stack integration is split cleanly:
 
-- `xian-configs` owns network manifests, templates, and system contract bundles
+- `xian-configs` owns network manifests and system contract bundles
 - `xian-cli` exposes network setup, contract bundle validation, and generic
   deployment helpers
 - `xian-deploy` documents the recommended remote operator posture
@@ -19,14 +19,22 @@ The Xian stack integration is split cleanly:
 From the `xian-cli` checkout:
 
 ```bash
-uv run xian network create stable-protocol-local --template single-node-dev --chain-id stable-protocol-local-1 --generate-validator-key --init-node
-uv run xian node start validator-1
-uv run xian node endpoints validator-1
+uv run xian network localnet init --home ../stable-protocol-local --nodes 1 --chain-id stable-protocol-local-1
+uv run xian network localnet start --home ../stable-protocol-local
+uv run xian network localnet status --home ../stable-protocol-local
 ```
+
+`status` lists the RPC URL, by default `http://127.0.0.1:37000`. The funded
+development key is in `founder.key` in that home. The
+[localnet guide](https://docs.xian.technology/node/malachite-localnet) covers
+prerequisites, ports and logs.
 
 From this repository:
 
 ```bash
+export XIAN_NODE_URL=http://127.0.0.1:37000
+export XIAN_WALLET_PRIVATE_KEY="$(cat ../stable-protocol-local/founder.key)"
+
 uv sync --group dev --group deploy
 uv run --group deploy pytest -q
 uv run --group deploy python scripts/bootstrap_protocol.py --no-start-governance-handoff
