@@ -1460,7 +1460,8 @@ def get_liquidation_quote(vault_id: int):
         vault_type_id = vault_type_id_of(vault_id)
         remaining_debt = quote["debt"] - quote["required_repayment"]
         quote["partial_possible"] = (
-            collateralization_bps_for(vault_type_id, vault_collateral(vault_id), quote["debt"])
+            not is_paused()
+            and collateralization_bps_for(vault_type_id, vault_collateral(vault_id), quote["debt"])
             < required_liquidation_ratio(vault_type_id)
             and remaining_debt >= vault_type_value(vault_type_id, "min_debt", 0)
         )

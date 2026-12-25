@@ -197,6 +197,28 @@ def test_quote_promises_only_a_partial_liquidation_that_succeeds(
         assert protocol.vaults.get_vault(vault_id=vault_id)["open"] is False
 
 
+def test_quote_promises_no_liquidation_while_the_protocol_is_paused(protocol):
+    vault_id = protocol.vaults.create_vault(
+        vault_type_id=protocol.vault_type_id, collateral_amount=100, debt_amount=100, signer="alice"
+    )
+    protocol.oracle.submit_price(asset="COL", price=Decimal("1.2"), signer="governor")
+    protocol.stable_token.mint(amount=100, to="bob", signer="governor")
+    protocol.stable_token.approve(amount=100, to="con_vaults", signer="bob")
+    before = protocol.vaults.get_liquidation_quote(vault_id=vault_id)
+    assert before["partial_possible"] is True
+
+    protocol.vaults.set_paused(value=True, signer="governor")
+    paused = protocol.vaults.get_liquidation_quote(vault_id=vault_id)
+    # The amounts stay: they say what is due once the protocol runs again.
+    assert paused == before | {"partial_possible": False}
+    with pytest.raises(AssertionError, match="paused"):
+        protocol.vaults.liquidate_fast(vault_id=vault_id, signer="bob")
+
+    protocol.vaults.set_paused(value=False, signer="governor")
+    assert protocol.vaults.get_liquidation_quote(vault_id=vault_id) == before
+    protocol.vaults.liquidate_fast(vault_id=vault_id, signer="bob")
+
+
 @pytest.mark.parametrize("price", ["1.01", "1.02", "1.03"])
 def test_quoted_partial_liquidation_reaches_the_minimum_ratio_despite_rounding(protocol, price):
     """By default the target equals the minimum ratio, so no rounding unit may be missing."""

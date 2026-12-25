@@ -38,7 +38,7 @@
       "name": "con_vaults",
       "role": "vaults",
       "path": "contracts/con_vaults.s.py",
-      "sha256": "349ba246e08ee022bdf1ad7fc2a67fe3c7f9b04aebf22efcb49e202743900577",
+      "sha256": "9074f4abc4ed87709e482f37c9c77cb1d5b1b4464828d3e302a16af71d09b5ce",
       "deploy_order": 40,
       "default_chi": 100000
     },

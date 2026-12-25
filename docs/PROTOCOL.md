@@ -30,9 +30,9 @@ be restarted by anyone with `restart_auction(vault_id)`; it keeps the debt
 snapshot and runs for another `auction_duration_seconds`.
 
 `get_liquidation_quote(vault_id)` reports `partial_possible` only when
-`liquidate_fast` would succeed: the vault is below its liquidation ratio and the
-remaining debt stays at or above `min_debt`. If only the second condition fails,
-`liquidate` still accepts a repayment of the whole debt.
+`liquidate_fast` would succeed: the protocol is not paused, the vault is below its
+liquidation ratio and the remaining debt stays at or above `min_debt`. If only the
+last condition fails, `liquidate` still accepts a repayment of the whole debt.
 
 Recapitalization accepts only existing vault types. Inactive types can still
 receive recapitalization so disabling new borrowing does not prevent recovery.
