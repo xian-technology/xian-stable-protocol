@@ -9,12 +9,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out xian-stable-protocol
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           path: xian-stable-protocol
 
       - name: Check out xian-contracting
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: ${{ github.repository_owner }}/xian-contracting
           ref: 5b327b811e5c262f4aee3068bc60b4369255fcb5
@@ -35,41 +35,41 @@ jobs:
           fi
 
       - name: Check out xian-configs
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: ${{ github.repository_owner }}/xian-configs
           ref: main
           path: xian-configs
 
       - name: Check out xian-cli
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: ${{ github.repository_owner }}/xian-cli
           ref: 49159d9b8e66f4056a97a0085c9d0c8c9bd46f4f
           path: xian-cli
 
       - name: Check out xian-abci
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: ${{ github.repository_owner }}/xian-abci
           ref: c6ffcf1fd981bfb66cca788d64ceea3c0e746c71
           path: xian-abci
 
       - name: Check out xian-meta
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: ${{ github.repository_owner }}/xian-meta
           ref: main
           path: xian-meta
 
       - name: Check out xian-py
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: ${{ github.repository_owner }}/xian-py
           ref: e386288da6a3accc0b8269a7b2cc0d49a0b78b1c
           path: xian-py
 
-      - uses: astral-sh/setup-uv@v7
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
         with:
           python-version: "3.14"
       - name: Report resolved sibling SHAs
