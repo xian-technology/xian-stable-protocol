@@ -75,6 +75,18 @@ Use distinct names for the five protocol contracts and any sample tokens the
 script deploys. The protocol deployment names must also differ from the chain
 governance, membership, and any pre-existing token contracts used for bootstrap.
 
+## Hybrid Xian Accounts
+
+The deployment owner can be loaded from an encrypted Xian active credential. Set
+`XIAN_ACTIVE_BACKUP_FILE`, `XIAN_BACKUP_PASSWORD` and the intended `XIAN_CHAIN_ID`, and
+clear `XIAN_WALLET_PRIVATE_KEY`. The bootstrap uses this same owner for each transaction
+in the bundle.
+
+For a historical credential without a wire-policy marker, set
+`XIAN_ACCOUNT_POLICY_VERSION` to the confirmed chain policy (`1` or `2`). A native
+credential generated for policy 2 carries its own marker. Keep the offline master and
+recovery material separate from the active signer.
+
 ## Bootstrap Script Behavior
 
 `scripts/bootstrap_protocol.py` is intentionally idempotent within a normal
@@ -86,6 +98,9 @@ operator workflow:
 - fee-routing targets on `con_vaults` and `con_psm` are re-applied explicitly
 - oracle asset configuration is re-applied explicitly
 - an existing pending handoff to the chain governance contract is left in place
+
+Each write requires a successful finalized receipt before the bootstrap continues.
+Check the receipt of an unresolved transaction before you run it again.
 
 The script does **not** try to mutate an existing vault type in place. If
 vault type `1` already exists, the script reports that and leaves it unchanged.
@@ -208,8 +223,8 @@ For a paused or idle network, resume the node keeper before retrying an action
 that reports an earlier pending checkpoint. Do not supply an operator-created
 clock or overwrite the chain's immutable registry.
 
-The debt representation and 30-digit normalization remainder policy are
-specified in the repository README. Restoring a cancelled auction preserves
+[PROTOCOL.md](PROTOCOL.md#debt-accounting) specifies the debt representation and the
+30-digit normalization remainder policy. Restoring a cancelled auction preserves
 both its full unpaid debt and its separate principal component; it creates no
 new tokens. Positive residual debt below `min_debt` makes a partial repayment
 fail atomically; repay the full quoted debt to close the position.
