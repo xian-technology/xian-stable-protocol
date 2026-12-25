@@ -1,6 +1,7 @@
 import time_checkpoints
 
 BPS_DENOMINATOR = 10000
+DECIMAL_UNIT = decimal("0.000000000000000000000000000001")
 SECONDS_PER_YEAR = 31536000
 
 vault_type_ids = Variable()
@@ -975,7 +976,8 @@ def required_partial_repayment(vault_id: int):
     if denominator <= 0:
         return debt
 
-    repayment = numerator / denominator
+    # Division rounds down. Round up: the vault must reach the target, not miss it by one unit.
+    repayment = numerator / denominator + DECIMAL_UNIT
     if repayment > debt:
         repayment = debt
     return repayment

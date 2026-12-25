@@ -197,6 +197,30 @@ def test_quote_promises_only_a_partial_liquidation_that_succeeds(
         assert protocol.vaults.get_vault(vault_id=vault_id)["open"] is False
 
 
+@pytest.mark.parametrize("price", ["1.01", "1.02", "1.03"])
+def test_quoted_partial_liquidation_reaches_the_minimum_ratio_despite_rounding(protocol, price):
+    """By default the target equals the minimum ratio, so no rounding unit may be missing."""
+    protocol.vaults.set_vault_type_ratios(
+        vault_type_id=protocol.vault_type_id,
+        min_collateral_ratio_bps=17500,
+        liquidation_ratio_bps=16000,
+        liquidation_bonus_bps=500,
+        signer="governor",
+    )
+    vault_id = protocol.vaults.create_vault(
+        vault_type_id=protocol.vault_type_id, collateral_amount=100, debt_amount=70, signer="alice"
+    )
+    protocol.oracle.submit_price(asset="COL", price=Decimal(price), signer="governor")
+    protocol.stable_token.mint(amount=100, to="bob", signer="governor")
+    protocol.stable_token.approve(amount=100, to="con_vaults", signer="bob")
+    assert protocol.vaults.get_liquidation_quote(vault_id=vault_id)["partial_possible"] is True
+
+    protocol.vaults.liquidate_fast(vault_id=vault_id, signer="bob")
+
+    ratio = protocol.vaults.get_vault(vault_id=vault_id)["collateralization_bps"]
+    assert 17500 <= ratio < Decimal("17500.000001")
+
+
 def test_auction_can_be_cured_by_owner_before_bids(protocol):
     vault_id = protocol.vaults.create_vault(
         vault_type_id=protocol.vault_type_id,
