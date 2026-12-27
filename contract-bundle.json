@@ -22,7 +22,7 @@
       "name": "con_oracle",
       "role": "oracle",
       "path": "contracts/con_oracle.s.py",
-      "sha256": "fb1d7e764fe734018d263cdda0086f6f33183c30a565f0254a11361f3012aea2",
+      "sha256": "79c35d3908b8bfa92b4906e26ad3afb9570eaa00fdab64023d4524cb12dae00d",
       "deploy_order": 20,
       "default_chi": 40000
     },

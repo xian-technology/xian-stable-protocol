@@ -189,11 +189,9 @@ def accept_governance():
     governor.set(pending)
     proposed_governor.set(None)
 
-    if reporters[pending] is not True:
-        accounts = current_reporters()
-        accounts.append(pending)
-        reporter_accounts.set(accounts)
-        reporters[pending] = True
+    # The seat of a reporter that came with the office goes to the successor.
+    enable_reporter(previous, False)
+    enable_reporter(pending, True)
 
     GovernanceTransferredEvent(
         {
@@ -203,25 +201,19 @@ def accept_governance():
     )
 
 
+def enable_reporter(account: str, enabled: bool):
+    accounts = [listed for listed in current_reporters() if listed != account]
+    if enabled:
+        accounts.append(account)
+    reporter_accounts.set(accounts)
+    reporters[account] = enabled
+
+
 @export
 def set_reporter(account: str, enabled: bool):
     require_governor()
     assert isinstance(account, str) and account != "", "account must be non-empty."
-
-    accounts = current_reporters()
-    listed = account in accounts
-
-    if enabled:
-        if not listed:
-            accounts.append(account)
-            reporter_accounts.set(accounts)
-        reporters[account] = True
-    else:
-        reporters[account] = False
-        if listed:
-            accounts.remove(account)
-            reporter_accounts.set(accounts)
-
+    enable_reporter(account, enabled)
     ReporterUpdatedEvent({"account": account, "enabled": enabled})
 
 

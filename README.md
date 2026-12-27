@@ -102,6 +102,10 @@ The handover only *starts* here. It is complete when the chain's `governance` co
 called `accept_governance()` on each protocol contract, through ordinary proposals. From
 then on, changes go through governance.
 
+With that call on `con_oracle` the first governor also loses the right to report prices.
+Name at least three other reporters before, or there is no price until governance names
+some: [Keep prices coming](docs/DEPLOYMENT.md#keep-prices-coming).
+
 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) covers remote networks, every environment
 variable, hybrid accounts and the checks to make afterwards.
 

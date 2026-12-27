@@ -57,3 +57,48 @@ def test_oracle_freshness_limit_is_enforced(protocol):
 
     with pytest.raises(AssertionError):
         protocol.oracle.get_price(asset="COL", environment=later)
+
+
+def test_a_former_governor_no_longer_reports_prices(protocol):
+    oracle = protocol.oracle
+    oracle.start_governance_transfer(new_governor="dao", signer="governor")
+    oracle.accept_governance(signer="dao")
+
+    assert oracle.get_reporters() == ["dao"]
+    with pytest.raises(AssertionError, match="Only reporter can call"):
+        oracle.submit_price(asset="COL", price=10**12, signer="governor")
+    oracle.set_reporter(account="governor", enabled=True, signer="dao")
+    oracle.submit_price(asset="COL", price=3, signer="governor")
+    assert oracle.get_price(asset="COL") == 3
+
+
+def test_reporters_named_before_the_handover_keep_the_price_alive(protocol):
+    oracle = protocol.oracle
+    oracle.submit_price(asset="COL", price=2, signer="governor")
+    for number, price in enumerate((3, 4, 5), start=1):
+        reporter = f"oracle_{number}"
+        oracle.set_reporter(account=reporter, enabled=True, signer="governor")
+        oracle.submit_price(asset="COL", price=price, signer=reporter)
+    oracle.set_asset_config(
+        asset="COL", min_reporters_required=2, max_price_age_seconds=86400, signer="governor"
+    )
+    oracle.start_governance_transfer(new_governor="dao", signer="governor")
+    assert oracle.get_price(asset="COL") == Decimal("3.5")
+    oracle.accept_governance(signer="dao")
+    assert oracle.get_price(asset="COL") == 4
+
+
+def test_the_price_ends_with_the_handover_when_only_the_governor_reported(protocol):
+    oracle = protocol.oracle
+    oracle.submit_price(asset="COL", price=2, signer="governor")
+    oracle.start_governance_transfer(new_governor="dao", signer="governor")
+    oracle.accept_governance(signer="dao")
+    with pytest.raises(AssertionError, match="Not enough fresh reports"):
+        oracle.get_price(asset="COL")
+
+
+def test_a_governor_that_accepts_its_own_transfer_keeps_reporting(protocol):
+    protocol.oracle.start_governance_transfer(new_governor="governor", signer="governor")
+    protocol.oracle.accept_governance(signer="governor")
+    protocol.oracle.submit_price(asset="COL", price=2, signer="governor")
+    assert protocol.oracle.get_reporters() == ["governor"]

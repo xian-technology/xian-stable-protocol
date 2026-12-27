@@ -197,6 +197,32 @@ It does not complete the transfer. The chain `governance` contract must still
 call `accept_governance()` on each target through ordinary governance
 proposals.
 
+### Keep prices coming
+
+When `governance` accepts `con_oracle`, the former governor may no longer report
+prices, and its last price stops counting at once, even if you listed it as a reporter.
+`governance` gets a reporter seat but sends no prices. With the default bootstrap, where
+the operator is the only reporter, there is **no price after the handover** until a
+governance vote names reporters and they report. Until then nobody can open a vault,
+borrow, take collateral out of a vault with debt or liquidate. Repaying and closing a
+vault keep working.
+
+To avoid the gap, do this in order while you are still the governor:
+
+1. Run the bootstrap with `--no-start-governance-handoff`, with at least three
+   independent accounts in `XIAN_STABLE_ORACLE_REPORTERS` and with
+   `XIAN_STABLE_MIN_REPORTERS_REQUIRED=2`. The first governor does not count, its seat
+   ends.
+2. Let every one of them report with `con_oracle.submit_price(...)`. Check that
+   `con_oracle.get_reports('<asset-key>')` shows a fresh price of each.
+3. Run the bootstrap again with the same variables and without the option. It starts the
+   handover. With other variables it would write the oracle settings anew.
+4. Let `governance` accept `con_oracle`, and check that `con_oracle.price_info('<asset-key>')`
+   still returns a price.
+
+If the gap is already there, governance has to pass proposals that call
+`con_oracle.set_reporter(account, True)` for the new reporters, who then report.
+
 ## Required Post-Bootstrap Checks
 
 Verify at minimum:
@@ -205,10 +231,9 @@ Verify at minimum:
 - `con_stable_token.is_controller('con_psm')` is `True`
 - `con_oracle.price_info('<asset-key>')` returns a live price with enough fresh
   reports
-- `con_oracle.get_reporters()` lists only accounts that should set prices. The
-  first governor is always a reporter and stays one after the handover, until
-  governance calls `set_reporter(account, False)`. A key you forget here can
-  move the price, mint unbacked stablecoins and liquidate vaults.
+- `con_oracle.get_reporters()` lists only accounts that should set prices, plus the
+  current governor. A key you forget here can move the price, mint unbacked
+  stablecoins and liquidate vaults.
 - at least three reporters set prices, and `min_reporters` is two or more. With
   two reports the price is their average, so one reporter alone can set it.
 - `con_vaults.get_vault_type(1)` returns the expected collateral and effective fee
