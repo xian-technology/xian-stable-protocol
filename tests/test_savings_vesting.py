@@ -139,6 +139,20 @@ def test_dust_income_barely_delays_the_unlock(protocol):
     assert p.savings.locked_assets() < Decimal("0.000001")
 
 
+def test_frequent_income_does_not_shorten_the_unlock(protocol):
+    p = protocol
+    deposit(p, "carol", 100, T0)
+    income(p, 14, T0)
+    # Fees arrive in blocks 1.9 seconds apart.
+    for block in range(1, 101):
+        minutes, tenths = divmod(19 * block, 600)
+        when = Datetime(2026, 1, 1, 0, minutes, tenths // 10, tenths % 10 * 100_000)
+        income(p, Decimal("0.000000001"), when)
+
+    locked = p.savings.locked_assets(environment={"now": when})
+    assert float(locked) == pytest.approx(14 * (1 - 190 / VESTING.seconds), abs=1e-5)
+
+
 def test_previews_count_income_that_no_deposit_or_withdraw_recorded_yet(protocol):
     p = protocol
     shares = deposit(p, "carol", 100, T0)

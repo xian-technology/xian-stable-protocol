@@ -164,12 +164,11 @@ def vesting_lock():
     income = held - recorded_assets.get()
     if income <= 0:
         return {"held": held, "locked": locked, "end": vesting_end.get()}
-    left = 0
-    if locked > 0:
-        left = (vesting_end.get() - now).seconds
+    end = vesting_end.get() if locked > 0 else now
     total = locked + income
-    seconds = (scaled_units(locked) * left + scaled_units(income) * VESTING_SECONDS) // scaled_units(total)
-    return {"held": held, "locked": total, "end": now + datetime.timedelta(seconds=seconds)}
+    # Moving the old end, not counting from now, keeps its part of a second.
+    later = scaled_units(income) * (VESTING_SECONDS - (end - now).seconds) // scaled_units(total)
+    return {"held": held, "locked": total, "end": end + datetime.timedelta(seconds=later)}
 
 
 def record_vesting():
