@@ -205,6 +205,12 @@ Verify at minimum:
 - `con_stable_token.is_controller('con_psm')` is `True`
 - `con_oracle.price_info('<asset-key>')` returns a live price with enough fresh
   reports
+- `con_oracle.get_reporters()` lists only accounts that should set prices. The
+  first governor is always a reporter and stays one after the handover, until
+  governance calls `set_reporter(account, False)`. A key you forget here can
+  move the price, mint unbacked stablecoins and liquidate vaults.
+- at least three reporters set prices, and `min_reporters` is two or more. With
+  two reports the price is their average, so one reporter alone can set it.
 - `con_vaults.get_vault_type(1)` returns the expected collateral and effective fee
   settings, with any pending fee/debt checkpoint fields visible
 - `con_vaults.get_auction(id)` has a resolved deadline before settlement;
