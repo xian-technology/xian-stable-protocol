@@ -73,7 +73,7 @@ jobs:
         with:
           python-version: "3.14"
       - name: Report resolved sibling SHAs
-        run: python xian-meta/scripts/report_workspace_shas.py --workspace-root .
+        run: uv run python xian-meta/scripts/report_workspace_shas.py --workspace-root .
 
       - name: Audit locked Python dependencies
         working-directory: xian-stable-protocol
