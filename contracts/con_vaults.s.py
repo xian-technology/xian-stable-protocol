@@ -319,8 +319,13 @@ def elapsed_to(since_time, until_time):
     return max(0, (until_time - since_time).seconds)
 
 
-def linear_rate(base, fee_bps, since_time, until_time):
-    return base * (1 + fee_bps * elapsed_to(since_time, until_time) / SECONDS_PER_YEAR / BPS_DENOMINATOR)
+def advance_rate(point: dict, until_time):
+    # Durations are whole seconds. The clock moves by what was charged, so the
+    # rest of a second counts later instead of being lost at every update.
+    seconds = elapsed_to(point["time"], until_time)
+    if seconds > 0:
+        point["rate"] = point["rate"] * (1 + point["fee"] * seconds / SECONDS_PER_YEAR / BPS_DENOMINATOR)
+        point["time"] = point["time"] + datetime.timedelta(seconds=seconds)
 
 
 def fee_anchor(vault_type_id: int):
@@ -352,19 +357,26 @@ def rate_events(vault_type_id: int):
     return events
 
 
-def rate_at(vault_type_id: int, until_time):
-    base = vault_type_value(vault_type_id, "rate_accumulator", 1)
-    since_time = vault_type_value(vault_type_id, "last_rate_time")
-    fee = vault_type_value(vault_type_id, "stability_fee_bps", 0)
+def rate_point(vault_type_id: int, until_time):
+    point = {
+        "rate": vault_type_value(vault_type_id, "rate_accumulator", 1),
+        "time": vault_type_value(vault_type_id, "last_rate_time"),
+        "fee": vault_type_value(vault_type_id, "stability_fee_bps", 0),
+    }
     # At most one ready debt group and one ready fee change; no history scan.
     for event in rate_events(vault_type_id):
         if event["time"] <= until_time:
+            since_time = point["time"]
             assert since_time is None or event["time"] >= since_time, "Rate checkpoint precedes its base."
-            base = linear_rate(base, fee, since_time, event["time"])
-            since_time = event["time"]
+            advance_rate(point, event["time"])
             if event["fee"] is not None:
-                fee = event["fee"]
-    return linear_rate(base, fee, since_time, until_time)
+                point["fee"] = event["fee"]
+    advance_rate(point, until_time)
+    return point
+
+
+def rate_at(vault_type_id: int, until_time):
+    return rate_point(vault_type_id, until_time)["rate"]
 
 
 def raw_live_shares_total(vault_type_id: int):
@@ -572,12 +584,12 @@ def current_rate(vault_type_id: int):
 def accrue_vault_type(vault_type_id: int):
     # Resolve the bounded group before advancing its rate history; fee changes
     # use their own immutable breakpoint and may precede the debt anchor.
-    updated_rate = current_rate(vault_type_id)
+    point = rate_point(vault_type_id, current_time())
     materialize_group(vault_type_id)
     materialize_fee(vault_type_id)
-    vault_types[vault_type_id, "rate_accumulator"] = updated_rate
-    vault_types[vault_type_id, "last_rate_time"] = current_time()
-    return updated_rate
+    vault_types[vault_type_id, "rate_accumulator"] = point["rate"]
+    vault_types[vault_type_id, "last_rate_time"] = point["time"]
+    return point["rate"]
 
 
 def current_live_shares_total(vault_type_id: int):

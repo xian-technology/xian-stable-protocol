@@ -4,6 +4,7 @@ from decimal import Decimal, getcontext
 from pathlib import Path
 
 import pytest
+from xian_runtime_types.decimal import ContractingDecimal
 from xian_runtime_types.time import Datetime
 
 getcontext().prec = 120
@@ -56,6 +57,36 @@ def test_fresh_debt_has_no_idle_gap_interest_but_accrues_after_its_anchor(timed)
     assert at_anchor["fee_due"] == 0
     later = p.vaults.get_vault(vault_id=vault, environment=env(102, YEAR_LATER))
     assert float(later["debt"]) == pytest.approx(105)
+
+
+@pytest.mark.parametrize("new_debt", [False, True])
+def test_a_busy_protocol_charges_the_same_fee_as_a_quiet_one(timed, new_debt):
+    p = timed
+    vault = open_vault(p)
+    anchor(p, 101, FRESH)
+    other = open_vault(p, "bob", 101, FRESH)
+    # Blocks 1.9 seconds apart, each with a call that brings the fee up to date.
+    for block in range(1, 101):
+        minutes, tenths = divmod(19 * block, 600)
+        now = Datetime(2026, 4, 11, 0, minutes, tenths // 10, tenths % 10 * 100_000)
+        anchor(p, 101 + block, now)
+        if new_debt:
+            p.vaults.borrow(
+                vault_id=other,
+                amount=ContractingDecimal("0.001"),
+                signer="bob",
+                environment=env(101 + block, now),
+            )
+        else:
+            p.vaults.withdraw_collateral(
+                vault_id=other,
+                amount=ContractingDecimal("0.001"),
+                signer="bob",
+                environment=env(101 + block, now),
+            )
+
+    fee = p.vaults.get_vault(vault_id=vault, environment=env(202, now))["fee_due"]
+    assert float(fee) == pytest.approx(100 * 0.05 * 190 / 31_536_000, rel=0.01)
 
 
 def test_fee_change_uses_old_rate_until_its_successor_anchor(timed):
