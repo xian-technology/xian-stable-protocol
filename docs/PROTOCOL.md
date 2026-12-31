@@ -23,9 +23,15 @@ differs, the whole transaction reverts.
 
 A fully repaid vault can be closed after all collateral has been withdrawn.
 
+Governance can update active and inactive vault types. An unknown type ID
+rejects the update before any settings are written.
+
 Liquidation auctions have a reserve: the opening bid must repay the vault's
 debt, or, when the collateral is worth less, at least the oracle value of the
-collateral minus the liquidation bonus. An auction that ends without bids can
+collateral minus the liquidation bonus. The discounted value and the increased
+minimum after each bid round up to the next payable unit (10⁻³⁰) whenever
+there is a remainder. `get_auction` quotes the same minimum that `bid`
+enforces. An auction that ends without bids can
 be restarted by anyone with `restart_auction(vault_id)`; it keeps the debt
 snapshot and runs for another `auction_duration_seconds`.
 

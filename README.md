@@ -39,6 +39,8 @@ flowchart LR
 
 - Every vault holds more collateral than it owes, and its debt accrues a stability fee.
 - An unsafe vault is liquidated in part when that makes it safe, or auctioned.
+- The auction quotes its minimum bid rounded up to 30 decimal places. Governance
+  can change auction settings and other parameters only for existing vault types.
 - A surplus buffer and recapitalization keep losses visible instead of hiding them.
 - Changes go through Xian's `validators` and `governance` contracts, with a delay.
 

@@ -283,6 +283,11 @@ def require_vault_type_exists(vault_type_id: int):
     assert vault_type_value(vault_type_id, "collateral_contract") is not None, "Vault type does not exist."
 
 
+def require_vault_type_governor(vault_type_id: int):
+    require_governor()
+    require_vault_type_exists(vault_type_id)
+
+
 def require_vault_type(vault_type_id: int):
     require_vault_type_exists(vault_type_id)
     assert vault_type_value(vault_type_id, "active", False) is True, "Vault type is inactive."
@@ -1021,6 +1026,14 @@ def liquidation_quote_internal(vault_id: int):
     }
 
 
+def minimum_bid_amount(amount: Any, bps: int):
+    # Whole tokens scale exactly. Multiply only the fraction before division
+    # to preserve sub-unit remainders without overflowing on large bids.
+    whole = int(amount)
+    fraction = amount - whole
+    return whole * (bps / BPS_DENOMINATOR) + ceil_repayment(fraction * bps, BPS_DENOMINATOR)
+
+
 def reserve_bid(vault_id: int):
     # The opening bid must repay the debt, or, when the collateral is worth less,
     # buy the collateral at no more than the liquidation-bonus discount. This
@@ -1028,9 +1041,7 @@ def reserve_bid(vault_id: int):
     if vaults[vault_id, "auction_open"] is not True:
         return 0
     bonus_bps = vault_type_value(vault_type_id_of(vault_id), "liquidation_bonus_bps", 0)
-    discounted_value = (
-        collateral_value(vault_id) * ((BPS_DENOMINATOR - bonus_bps) / BPS_DENOMINATOR)
-    )
+    discounted_value = minimum_bid_amount(collateral_value(vault_id), BPS_DENOMINATOR - bonus_bps)
     return max(0, min(vault_snapshot_debt(vault_id), discounted_value))
 
 
@@ -1041,7 +1052,7 @@ def min_next_bid(vault_id: int):
     increment_bps = vault_type_value(
         vault_type_id_of(vault_id), "min_bid_increment_bps", 0
     )
-    return highest_bid * ((BPS_DENOMINATOR + increment_bps) / BPS_DENOMINATOR)
+    return minimum_bid_amount(highest_bid, BPS_DENOMINATOR + increment_bps)
 
 
 @export
@@ -1187,15 +1198,13 @@ def add_vault_type(
 
 @export
 def set_vault_type_active(vault_type_id: int, active: bool):
-    require_governor()
-    require_vault_type_exists(vault_type_id)
+    require_vault_type_governor(vault_type_id)
     vault_types[vault_type_id, "active"] = active
 
 
 @export
 def set_vault_type_fee(vault_type_id: int, stability_fee_bps: int):
-    require_governor()
-    require_vault_type_exists(vault_type_id)
+    require_vault_type_governor(vault_type_id)
     assert stability_fee_bps >= 0, "stability_fee_bps must be non-negative."
     accrue_vault_type(vault_type_id)
     height = time_checkpoints.request_anchor()
@@ -1207,7 +1216,7 @@ def set_vault_type_fee(vault_type_id: int, stability_fee_bps: int):
 
 @export
 def set_vault_type_limits(vault_type_id: int, debt_ceiling: Any, min_debt: Any):
-    require_governor()
+    require_vault_type_governor(vault_type_id)
     assert isinstance(debt_ceiling, (int, decimal)), "debt_ceiling must be numeric."
     assert debt_ceiling > 0, "debt_ceiling must be positive."
     assert isinstance(min_debt, (int, decimal)), "min_debt must be numeric."
@@ -1224,7 +1233,7 @@ def set_vault_type_ratios(
     liquidation_bonus_bps: int,
     partial_liquidation_target_ratio_bps: int = None,
 ):
-    require_governor()
+    require_vault_type_governor(vault_type_id)
     assert min_collateral_ratio_bps > 0, "min_collateral_ratio_bps must be positive."
     assert liquidation_ratio_bps > 0, "liquidation_ratio_bps must be positive."
     assert liquidation_ratio_bps <= min_collateral_ratio_bps, "liquidation ratio must be <= minimum ratio."
@@ -1247,7 +1256,7 @@ def set_vault_type_auction_config(
     extension_window_seconds: int,
     bid_extension_seconds: int,
 ):
-    require_governor()
+    require_vault_type_governor(vault_type_id)
     assert auction_duration_seconds > 0, "auction_duration_seconds must be positive."
     assert min_bid_increment_bps >= 0, "min_bid_increment_bps must be non-negative."
     assert extension_window_seconds >= 0, "extension_window_seconds must be non-negative."
@@ -1261,7 +1270,7 @@ def set_vault_type_auction_config(
 
 @export
 def set_vault_type_surplus_buffer_bps(vault_type_id: int, surplus_buffer_bps: int):
-    require_governor()
+    require_vault_type_governor(vault_type_id)
     assert surplus_buffer_bps >= 0, "surplus_buffer_bps must be non-negative."
     assert surplus_buffer_bps <= BPS_DENOMINATOR, "surplus_buffer_bps must be <= 10000."
     vault_types[vault_type_id, "surplus_buffer_bps"] = surplus_buffer_bps

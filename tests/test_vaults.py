@@ -479,10 +479,45 @@ def test_stability_fee_change_rejects_nonexistent_vault_type(protocol):
     assert protocol.client.raw_driver.get("con_vaults.vault_types:999:stability_fee_bps") is None
 
 
-def open_unsafe_auction(protocol, price, environment):
+@pytest.mark.parametrize(
+    ("method", "changes"),
+    [
+        ("set_vault_type_limits", {"debt_ceiling": 1000, "min_debt": 50}),
+        ("set_vault_type_ratios", {
+            "min_collateral_ratio_bps": 17000,
+            "liquidation_ratio_bps": 13500,
+            "liquidation_bonus_bps": 400,
+        }),
+        ("set_vault_type_auction_config", {
+            "auction_duration_seconds": 3600,
+            "min_bid_increment_bps": 250,
+            "extension_window_seconds": 30,
+            "bid_extension_seconds": 60,
+        }),
+        ("set_vault_type_surplus_buffer_bps", {"surplus_buffer_bps": 2500}),
+    ],
+)
+def test_governance_changes_require_an_existing_vault_type(protocol, method, changes):
+    update = getattr(protocol.vaults, method)
+    with pytest.raises(AssertionError, match="Vault type does not exist"):
+        update(vault_type_id=999, signer="governor", **changes)
+    for field in changes:
+        assert protocol.client.raw_driver.get(f"con_vaults.vault_types:999:{field}") is None
+
+    existing = protocol.vault_type_id
+    protocol.vaults.set_vault_type_active(vault_type_id=existing, active=False, signer="governor")
+    with pytest.raises(AssertionError, match="Only governor"):
+        update(vault_type_id=existing, signer="alice", **changes)
+    update(vault_type_id=existing, signer="governor", **changes)
+    settings = protocol.vaults.get_vault_type(vault_type_id=existing)
+    for field, value in changes.items():
+        assert settings[field] == value
+
+
+def open_unsafe_auction(protocol, price, environment, collateral=100):
     vault_id = protocol.vaults.create_vault(
         vault_type_id=protocol.vault_type_id,
-        collateral_amount=100,
+        collateral_amount=collateral,
         debt_amount=100,
         signer="alice",
         environment=environment,
@@ -535,6 +570,34 @@ def test_auction_minimum_after_large_bid_and_price_recovery(protocol):
     protocol.stable_token.approve(amount=amount, to="con_vaults", signer="bob")
     protocol.vaults.bid(vault_id=vault_id, bid_amount=amount, signer="bob", environment=start)
     assert protocol.vaults.get_auction(vault_id=vault_id)["min_next_bid"] == Decimal("1.05e60")
+
+
+@pytest.mark.parametrize("opening", [True, False])
+def test_auction_minimum_rounds_up_to_the_next_payable_unit(protocol, opening):
+    start = protocol.step(10, Datetime(year=2026, month=1, day=1))
+    price = Decimal("0.500000000000000000000000000001")
+    vault_id = open_unsafe_auction(protocol, price, start, collateral=101)
+    start = protocol.step(11, start["now"])
+
+    if opening:
+        # 101 collateral at the oracle price less a 5% discount.
+        too_low = Decimal("47.975000000000000000000000000095")
+        minimum = Decimal("47.975000000000000000000000000096")
+    else:
+        protocol.vaults.bid(
+            vault_id=vault_id, bid_amount=Decimal("50.000000000000000000000000000001"),
+            signer="bob", environment=start,
+        )
+        # The 5% increase costs just over one extra unit.
+        too_low = Decimal("52.500000000000000000000000000001")
+        minimum = Decimal("52.500000000000000000000000000002")
+
+    with pytest.raises(AssertionError, match="Bid is too low"):
+        protocol.vaults.bid(vault_id=vault_id, bid_amount=too_low, signer="bob", environment=start)
+    assert protocol.vaults.get_auction(vault_id=vault_id)["min_next_bid"] == minimum
+    assert protocol.vaults.bid(
+        vault_id=vault_id, bid_amount=minimum, signer="bob", environment=start
+    ) == minimum
 
 
 def test_auction_without_bids_can_be_restarted_and_settled(protocol):
