@@ -51,6 +51,21 @@ def test_savings_shares_reject_noncanonical_destination(protocol, operation, tar
     assert protocol.savings.total_supply() == 20
 
 
+@pytest.mark.parametrize("target", ["", " \t "])
+@pytest.mark.parametrize("contract", ["stable_token", "savings"])
+def test_blank_recipient_cannot_swallow_a_payment(protocol, contract, target):
+    protocol.seed_saver(amount=20, account="alice")
+    protocol.stable_token.mint(amount=20, to="alice", signer="governor")
+    token = getattr(protocol, contract)
+    before = token.balance_of(address="alice")
+
+    with pytest.raises(AssertionError, match="non-empty"):
+        token.transfer(amount=5, to=target, signer="alice")
+
+    assert token.balance_of(address="alice") == before
+    assert token.balance_of(address=target) == 0
+
+
 @pytest.mark.parametrize("destination", ["NamedDestination", "G" * 64])
 def test_stable_token_keeps_lowercase_keys_and_named_accounts(protocol, destination):
     protocol.stable_token.mint(amount=10, to=LOWER, signer="governor")

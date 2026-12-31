@@ -149,7 +149,13 @@ def median_price(values: list):
     middle = len(ordered) // 2
     if len(ordered) % 2 == 1:
         return ordered[middle]
-    return (ordered[middle - 1] + ordered[middle]) / 2
+    lower = ordered[middle - 1]
+    upper = ordered[middle]
+    # An integer can exceed the decimal range, but its half is exact.
+    if isinstance(upper, int):
+        return lower / 2 + upper / 2
+    # Both prices fit. Halve the gap so even two odd last digits round once.
+    return lower + (upper - lower) / 2
 
 
 @export

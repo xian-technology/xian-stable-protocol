@@ -102,3 +102,23 @@ def test_a_governor_that_accepts_its_own_transfer_keeps_reporting(protocol):
     protocol.oracle.accept_governance(signer="governor")
     protocol.oracle.submit_price(asset="COL", price=2, signer="governor")
     assert protocol.oracle.get_reporters() == ["governor"]
+
+
+@pytest.mark.parametrize(
+    ("high", "low", "expected"),
+    [
+        (Decimal("9e60"), Decimal("6e60"), Decimal("7.5e60")),
+        (15 * 10**60, Decimal(1), Decimal(str(75 * 10**59) + ".5")),
+        (Decimal("3e-30"), Decimal("1e-30"), Decimal("2e-30")),
+        (Decimal("2e-30"), Decimal("1e-30"), Decimal("1e-30")),
+        (Decimal("2.000000000000000000000000000001"), 1, Decimal("1.5")),
+    ],
+)
+def test_even_median_avoids_overflow_and_rounds_once(protocol, high, low, expected):
+    oracle = protocol.oracle
+    oracle.set_reporter(account="oracle_2", enabled=True, signer="governor")
+    oracle.submit_price(asset="BTC", price=high, signer="governor")
+    oracle.submit_price(asset="BTC", price=low, signer="oracle_2")
+
+    assert oracle.get_price(asset="BTC") == expected
+    assert oracle.price_info(asset="BTC")["price"] == expected

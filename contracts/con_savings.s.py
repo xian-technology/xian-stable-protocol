@@ -121,8 +121,8 @@ def stable_token():
 
 
 def require_account(account: str):
-    assert isinstance(account, str) and account != "", "Account must be non-empty."
-    key = account.strip()
+    key = account.strip() if isinstance(account, str) else ""
+    assert key != "", "Account must be non-empty."
     if len(key) != 64 or account == key.lower():
         return
     for character in key:

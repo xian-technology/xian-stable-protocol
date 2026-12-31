@@ -38,6 +38,9 @@ flowchart LR
 | `con_psm` | peg-stability module: mints and redeems against a reserve token for a fee |
 
 - Every vault holds more collateral than it owes, and its debt accrues a stability fee.
+- For an even number of fresh price reports, the oracle averages the middle two
+  prices and rounds down once at 30 decimal places. Only the average needs to fit
+  the decimal range.
 - An unsafe vault is liquidated in part when that makes it safe, or auctioned.
 - The auction quotes its minimum bid rounded up to 30 decimal places. Governance
   can change auction settings and other parameters only for existing vault types.
