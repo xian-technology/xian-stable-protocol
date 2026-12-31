@@ -37,8 +37,9 @@ def transfer_from(amount: decimal, to: str, main_account: str):
     assert amount > 0 and balances[main_account] >= amount
     assert approvals[main_account, ctx.caller] >= amount
     approvals[main_account, ctx.caller] -= amount
-    balances[main_account] -= amount
-    balances[to] += amount * (10000 - fee_bps.get()) / 10000
+    fee = amount * fee_bps.get() / 10000
+    balances[main_account] -= amount - min(0, fee)
+    balances[to] += amount - max(0, fee)
 """
 
 
@@ -65,9 +66,9 @@ def taxed_psm(protocol, taxed_token):
     return psm
 
 
-@pytest.mark.parametrize("fee_bps", [5000, 10000])
+@pytest.mark.parametrize("fee_bps", [5000, 10000, -5000])
 @pytest.mark.parametrize("existing_reserves", [0, 200])
-def test_psm_cannot_mint_against_reserves_it_did_not_receive(
+def test_psm_requires_exact_payment_by_depositor_and_receipt_of_reserves(
     protocol, taxed_token, taxed_psm, fee_bps, existing_reserves
 ):
     if existing_reserves:
@@ -138,8 +139,8 @@ def test_cannot_release_collateral_for_partial_payment(
     assert taxed_token.balance_of(address="alice") == 900
 
 
-@pytest.mark.parametrize("fee_bps", [5000, 10000])
-def test_vault_cannot_credit_unreceived_collateral_when_opening(
+@pytest.mark.parametrize("fee_bps", [5000, 10000, -5000])
+def test_vault_requires_exact_collateral_payment_when_opening(
     protocol, taxed_token, taxed_vault_type, fee_bps
 ):
     taxed_token.set_fee(value=fee_bps, signer="sys")
@@ -153,8 +154,8 @@ def test_vault_cannot_credit_unreceived_collateral_when_opening(
     assert taxed_token.balance_of(address="alice") == 1000
 
 
-@pytest.mark.parametrize("fee_bps", [5000, 10000])
-def test_vault_cannot_credit_unreceived_collateral_on_later_deposits(
+@pytest.mark.parametrize("fee_bps", [5000, 10000, -5000])
+def test_vault_requires_exact_collateral_payment_on_later_deposits(
     protocol, taxed_token, taxed_vault_type, fee_bps
 ):
     taxed_token.approve(amount=200, to="con_vaults", signer="alice")

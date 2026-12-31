@@ -11,10 +11,10 @@ keys must use lowercase. Transfers, minting, approvals and authority changes
 reject uppercase letters or surrounding whitespace in keys before changing
 balances. Named contract destinations retain their exact spelling.
 
-Collateral and PSM reserve deposits must transfer exactly the requested amount
-into protocol custody. The contracts verify the balance increase before
-crediting collateral or minting stable tokens. Fee-on-transfer and no-op tokens
-are rejected atomically rather than creating debt against unreceived assets.
+Collateral and PSM reserve deposits must debit the depositor and credit
+protocol custody by exactly the requested amount. The contracts verify both
+balance changes before crediting collateral or minting stable tokens. A fee
+charged to either side or a transfer that moves nothing rolls back the deposit.
 Reserve payouts, including fees, and collateral releases must debit custody
 and credit the recipient by exactly the quoted amount. If either balance
 differs, the whole transaction reverts.

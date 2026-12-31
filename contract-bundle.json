@@ -38,7 +38,7 @@
       "name": "con_vaults",
       "role": "vaults",
       "path": "contracts/con_vaults.s.py",
-      "sha256": "518bc2200aab89421739d66af24a03a258f352b6525f194a367acb2a504c8bd7",
+      "sha256": "e2d80321b7abadc1d9abc39cb67f59bc67be89c2229b4e6d30f554e6873ce2f2",
       "deploy_order": 40,
       "default_chi": 100000
     },
@@ -46,7 +46,7 @@
       "name": "con_psm",
       "role": "psm",
       "path": "contracts/con_psm.s.py",
-      "sha256": "892e581973807dc1cfd7454d39dbd3bd6e8220e9ffe127b3a9cbb70d13844162",
+      "sha256": "b6dfaffba1399a2d9b63df5e16caa6bd7c1c5917cd5671b330f812b1aedc9df8",
       "deploy_order": 50,
       "default_chi": 40000
     }

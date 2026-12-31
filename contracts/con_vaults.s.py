@@ -295,8 +295,10 @@ def collateral_contract(vault_type_id: int):
 def receive_collateral(vault_type_id: int, amount: Any):
     token = collateral_contract(vault_type_id)
     balance_before = token.balance_of(address=ctx.this)
+    sender_before = token.balance_of(address=ctx.caller)
     token.transfer_from(amount=amount, to=ctx.this, main_account=ctx.caller)
     assert token.balance_of(address=ctx.this) == balance_before + amount, "Vault requires an exact collateral transfer."
+    assert token.balance_of(address=ctx.caller) == sender_before - amount, "Vault requires an exact collateral transfer."
 
 
 def send_collateral(vault_type_id: int, amount: Any, recipient: str):

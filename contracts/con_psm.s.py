@@ -236,12 +236,15 @@ def mint_stable(reserve_amount: Any):
     quote = quote_mint(reserve_amount=reserve_amount)
 
     reserve_before = reserve_balance()
-    reserve_token().transfer_from(
+    token = reserve_token()
+    sender_before = token.balance_of(address=ctx.caller)
+    token.transfer_from(
         amount=quote["reserve_in"],
         to=ctx.this,
         main_account=ctx.caller,
     )
     assert reserve_balance() == reserve_before + quote["reserve_in"], "PSM requires an exact reserve transfer."
+    assert token.balance_of(address=ctx.caller) == sender_before - quote["reserve_in"], "PSM requires an exact reserve transfer."
 
     distribute_fee(quote["fee"])
     stable_token().mint(amount=quote["stable_out"], to=ctx.caller)
