@@ -33,6 +33,8 @@ snapshot and runs for another `auction_duration_seconds`.
 `liquidate_fast` would succeed: the protocol is not paused, the vault is below its
 liquidation ratio and the remaining debt stays at or above `min_debt`. If only the
 last condition fails, `liquidate` still accepts a repayment of the whole debt.
+The required repayment rounds up to the nearest 30-decimal unit. An exact
+repayment can leave the vault at `min_debt` and still meet the target ratio.
 
 Recapitalization accepts only existing vault types. Inactive types can still
 receive recapitalization so disabling new borrowing does not prevent recovery.

@@ -969,12 +969,17 @@ def collateral_out_for_repayment(vault_type_id: int, repay_amount: Any):
     )
 
 
-def required_partial_repayment(vault_id: int):
-    vault_type_id = vault_type_id_of(vault_id)
-    debt = vault_live_debt(vault_id)
-    if debt <= 0:
-        return 0
+def ceil_repayment(numerator: Any, denominator: int):
+    # Round up only when division lost a fraction of a unit. Adding a unit
+    # to an exact repayment can leave the vault below its minimum debt.
+    repayment = numerator / denominator
+    if repayment * denominator < numerator:
+        repayment += DECIMAL_UNIT
+    return repayment
 
+
+def required_partial_repayment(vault_id: int, debt: Any):
+    vault_type_id = vault_type_id_of(vault_id)
     collateral_value_now = collateral_value(vault_id)
     target_bps = partial_liquidation_target_ratio(vault_type_id)
     numerator = debt * target_bps - collateral_value_now * BPS_DENOMINATOR
@@ -988,19 +993,13 @@ def required_partial_repayment(vault_id: int):
     if denominator <= 0:
         return debt
 
-    # Division rounds down. Round up: the vault must reach the target, not miss it by one unit.
-    repayment = numerator / denominator + DECIMAL_UNIT
-    if repayment > debt:
-        repayment = debt
-    return repayment
+    return min(debt, ceil_repayment(numerator, denominator))
 
 
 def liquidation_quote_internal(vault_id: int):
     vault_type_id = vault_type_id_of(vault_id)
     debt = vault_live_debt(vault_id)
-    required_repayment = required_partial_repayment(vault_id)
-    if required_repayment < 0:
-        required_repayment = 0
+    required_repayment = required_partial_repayment(vault_id, debt) if debt > 0 else 0
 
     partial_possible = required_repayment > 0 and required_repayment < debt
     collateral_out = 0
@@ -1028,22 +1027,19 @@ def reserve_bid(vault_id: int):
         return 0
     bonus_bps = vault_type_value(vault_type_id_of(vault_id), "liquidation_bonus_bps", 0)
     discounted_value = (
-        collateral_value(vault_id) * (BPS_DENOMINATOR - bonus_bps) / BPS_DENOMINATOR
+        collateral_value(vault_id) * ((BPS_DENOMINATOR - bonus_bps) / BPS_DENOMINATOR)
     )
-    reserve = min(vault_snapshot_debt(vault_id), discounted_value)
-    if reserve < 0:
-        return 0
-    return reserve
+    return max(0, min(vault_snapshot_debt(vault_id), discounted_value))
 
 
 def min_next_bid(vault_id: int):
-    highest_bid = vaults[vault_id, "auction_highest_bid"]
-    if highest_bid is None or highest_bid <= 0:
+    highest_bid = vault_value(vault_id, "auction_highest_bid", 0)
+    if highest_bid <= 0:
         return reserve_bid(vault_id)
     increment_bps = vault_type_value(
         vault_type_id_of(vault_id), "min_bid_increment_bps", 0
     )
-    return highest_bid * (BPS_DENOMINATOR + increment_bps) / BPS_DENOMINATOR
+    return highest_bid * ((BPS_DENOMINATOR + increment_bps) / BPS_DENOMINATOR)
 
 
 @export

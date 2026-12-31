@@ -208,32 +208,26 @@ def set_fees(mint_fee_bps_value: int, redeem_fee_bps_value: int):
     )
 
 
+def swap_amounts(amount: Any, fee_bps: int, field: str):
+    assert isinstance(amount, (int, decimal)), field + " must be numeric."
+    assert amount > 0, field + " must be positive."
+    # A basis-point rate is exact on the decimal grid. Scale it before the
+    # multiplication so that even a large valid amount stays in range.
+    # validate_fee_bps keeps this rate below one, so the net stays positive.
+    fee = amount * (fee_bps / BPS_DENOMINATOR)
+    return amount - fee, fee
+
+
 @export
 def quote_mint(reserve_amount: Any):
-    assert isinstance(reserve_amount, (int, decimal)), "reserve_amount must be numeric."
-    assert reserve_amount > 0, "reserve_amount must be positive."
-    fee = reserve_amount * mint_fee_bps.get() / BPS_DENOMINATOR
-    stable_out = reserve_amount - fee
-    assert stable_out > 0, "minted amount must be positive."
-    return {
-        "reserve_in": reserve_amount,
-        "stable_out": stable_out,
-        "fee": fee,
-    }
+    stable_out, fee = swap_amounts(reserve_amount, mint_fee_bps.get(), "reserve_amount")
+    return {"reserve_in": reserve_amount, "stable_out": stable_out, "fee": fee}
 
 
 @export
 def quote_redeem(stable_amount: Any):
-    assert isinstance(stable_amount, (int, decimal)), "stable_amount must be numeric."
-    assert stable_amount > 0, "stable_amount must be positive."
-    fee = stable_amount * redeem_fee_bps.get() / BPS_DENOMINATOR
-    reserve_out = stable_amount - fee
-    assert reserve_out > 0, "redeemed amount must be positive."
-    return {
-        "stable_in": stable_amount,
-        "reserve_out": reserve_out,
-        "fee": fee,
-    }
+    reserve_out, fee = swap_amounts(stable_amount, redeem_fee_bps.get(), "stable_amount")
+    return {"stable_in": stable_amount, "reserve_out": reserve_out, "fee": fee}
 
 
 @export

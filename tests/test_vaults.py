@@ -219,6 +219,26 @@ def test_quote_promises_no_liquidation_while_the_protocol_is_paused(protocol):
     protocol.vaults.liquidate_fast(vault_id=vault_id, signer="bob")
 
 
+def test_exact_partial_repayment_can_leave_the_minimum_debt(protocol):
+    vault_id = protocol.vaults.create_vault(
+        vault_type_id=protocol.vault_type_id, collateral_amount=100, debt_amount=100, signer="alice"
+    )
+    protocol.oracle.submit_price(asset="COL", price=Decimal("1.095"), signer="governor")
+    protocol.stable_token.mint(amount=90, to="bob", signer="governor")
+    protocol.stable_token.approve(amount=90, to="con_vaults", signer="bob")
+
+    # 109.50 collateral value less a 90 repayment and its 5% bonus leaves
+    # exactly 15 backing the minimum debt of 10 at the 150% target.
+    quote = protocol.vaults.get_liquidation_quote(vault_id=vault_id)
+    assert quote["required_repayment"] == 90
+    assert quote["partial_possible"] is True
+    protocol.vaults.liquidate_fast(vault_id=vault_id, signer="bob")
+    vault = protocol.vaults.get_vault(vault_id=vault_id)
+    assert vault["debt"] == 10
+    assert vault["collateralization_bps"] >= 15000
+    assert protocol.stable_token.balance_of(address="bob") == 0
+
+
 @pytest.mark.parametrize("price", ["1.01", "1.02", "1.03"])
 def test_quoted_partial_liquidation_reaches_the_minimum_ratio_despite_rounding(protocol, price):
     """By default the target equals the minimum ratio, so no rounding unit may be missing."""
@@ -501,6 +521,20 @@ def test_first_bid_must_cover_debt_or_discounted_collateral_value(
         protocol.vaults.bid(vault_id=vault_id, bid_amount=minimum, signer="bob", environment=start)
         == minimum
     )
+
+
+def test_auction_minimum_after_large_bid_and_price_recovery(protocol):
+    start = protocol.step(10, Datetime(year=2026, month=1, day=1))
+    vault_id = open_unsafe_auction(protocol, Decimal("0.5"), start)
+    start = protocol.step(11, start["now"])
+    protocol.oracle.submit_price(asset="COL", price=Decimal("1e58"), signer="governor")
+    assert protocol.vaults.get_auction(vault_id=vault_id)["min_next_bid"] == 100
+
+    amount = Decimal("1e60")
+    protocol.stable_token.mint(amount=amount, to="bob", signer="governor")
+    protocol.stable_token.approve(amount=amount, to="con_vaults", signer="bob")
+    protocol.vaults.bid(vault_id=vault_id, bid_amount=amount, signer="bob", environment=start)
+    assert protocol.vaults.get_auction(vault_id=vault_id)["min_next_bid"] == Decimal("1.05e60")
 
 
 def test_auction_without_bids_can_be_restarted_and_settled(protocol):
