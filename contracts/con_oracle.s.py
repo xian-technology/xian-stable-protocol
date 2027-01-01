@@ -55,11 +55,16 @@ GovernanceTransferredEvent = LogEvent(
 )
 
 
+def require_account(account: str, label: str):
+    assert isinstance(account, str) and account.strip() != "", label + " must be non-empty."
+
+
 @construct
 def seed(governor_address: str = None):
     resolved_governor = governor_address
     if resolved_governor is None or resolved_governor == "":
         resolved_governor = ctx.caller
+    require_account(resolved_governor, "governor_address")
 
     governor.set(resolved_governor)
     proposed_governor.set(None)
@@ -176,7 +181,7 @@ def get_reporters():
 @export
 def start_governance_transfer(new_governor: str):
     require_governor()
-    assert isinstance(new_governor, str) and new_governor != "", "new_governor must be non-empty."
+    require_account(new_governor, "new_governor")
     proposed_governor.set(new_governor)
     GovernanceTransferStartedEvent(
         {
@@ -218,7 +223,7 @@ def enable_reporter(account: str, enabled: bool):
 @export
 def set_reporter(account: str, enabled: bool):
     require_governor()
-    assert isinstance(account, str) and account != "", "account must be non-empty."
+    require_account(account, "account")
     enable_reporter(account, enabled)
     ReporterUpdatedEvent({"account": account, "enabled": enabled})
 

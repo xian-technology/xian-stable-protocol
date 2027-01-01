@@ -100,3 +100,56 @@ def test_token_authority_changes_reject_noncanonical_keys(protocol, operation, f
         getattr(protocol.stable_token, operation)(**args, signer="governor")
     assert protocol.stable_token.governor_of() == "governor"
     assert protocol.stable_token.is_controller(account=UPPER) is False
+
+
+@pytest.mark.parametrize(
+    ("module", "field"),
+    [
+        ("oracle", "governor_address"),
+        ("vaults", "governor_address"),
+        ("psm", "governor_address"),
+        ("vaults", "treasury_address_value"),
+        ("psm", "treasury_address_value"),
+    ],
+)
+def test_blank_accounts_cannot_lock_protocol_deployment(protocol, module, field):
+    source = (Path(__file__).resolve().parents[1] / "contracts" / f"con_{module}.s.py").read_text()
+    arguments = {}
+    if module != "oracle":
+        arguments["stable_token_contract_name"] = "con_stable_token"
+    if module == "vaults":
+        arguments["oracle_contract_name"] = "con_oracle"
+    if module == "psm":
+        arguments["reserve_token_contract_name"] = "con_reserve_token"
+
+    client = protocol.client
+    with pytest.raises(AssertionError, match="non-empty"):
+        client.submit(source, name="con_test", constructor_args={**arguments, field: " \t"})
+    client.submit(source, name="con_test", constructor_args={**arguments, field: ""})
+    assert client.get_contract_proxy("con_test").governor_of() == "sys"
+
+
+@pytest.mark.parametrize("module", ["psm", "vaults", "oracle"])
+def test_blank_nomination_preserves_the_pending_governor(protocol, module):
+    contract = getattr(protocol, module)
+    contract.start_governance_transfer(new_governor="next", signer="governor")
+    with pytest.raises(AssertionError, match="non-empty"):
+        contract.start_governance_transfer(new_governor=" \t", signer="governor")
+    contract.accept_governance(signer="next")
+    assert contract.governor_of() == "next"
+
+
+@pytest.mark.parametrize("module", ["psm", "vaults"])
+def test_blank_treasury_cannot_break_fee_routing(protocol, module):
+    contract = getattr(protocol, module)
+    with pytest.raises(AssertionError, match="non-empty"):
+        contract.set_treasury_address(address=" \t", signer="governor")
+    assert contract.treasury_address.get() == "treasury"
+    contract.set_treasury_address(address="", signer="governor")
+    assert contract.treasury_address.get() == ""
+
+
+def test_blank_reporter_cannot_join_the_oracle(protocol):
+    with pytest.raises(AssertionError, match="non-empty"):
+        protocol.oracle.set_reporter(account=" \t", enabled=True, signer="governor")
+    assert protocol.oracle.get_reporters() == ["governor"]

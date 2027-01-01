@@ -128,8 +128,10 @@ con_vaults.set_treasury_address(address='treasury')
 con_psm.set_treasury_address(address='treasury')
 ```
 
-Without a treasury address, or for `con_vaults` a savings vault with depositors, fees go
-to the current governor. That is valid behavior but not the intended production setup.
+Use nonblank accounts for governors, reporters and treasury addresses. At deployment
+an omitted or empty governor selects the deployer. An empty treasury address sends
+fees to the governor when there is no savings vault with depositors. Whitespace
+alone is rejected and never selects a default.
 
 ### Running It
 

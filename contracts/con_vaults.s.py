@@ -189,6 +189,10 @@ GovernanceTransferredEvent = LogEvent(
 )
 
 
+def require_account(account: str, label: str):
+    assert isinstance(account, str) and account.strip() != "", label + " must be non-empty."
+
+
 @construct
 def seed(
     stable_token_contract_name: str,
@@ -200,11 +204,13 @@ def seed(
     assert isinstance(stable_token_contract_name, str) and stable_token_contract_name != "", "stable_token_contract_name must be non-empty."
     assert isinstance(oracle_contract_name, str) and oracle_contract_name != "", "oracle_contract_name must be non-empty."
     assert isinstance(savings_contract_name, str), "savings_contract_name must be a string."
-    assert isinstance(treasury_address_value, str), "treasury_address_value must be a string."
+    if treasury_address_value != "":
+        require_account(treasury_address_value, "treasury_address_value")
 
     resolved_governor = governor_address
     if resolved_governor is None or resolved_governor == "":
         resolved_governor = ctx.caller
+    require_account(resolved_governor, "governor_address")
 
     require_savings_contract(savings_contract_name)
 
@@ -1068,7 +1074,7 @@ def is_paused():
 @export
 def start_governance_transfer(new_governor: str):
     require_governor()
-    assert isinstance(new_governor, str) and new_governor != "", "new_governor must be non-empty."
+    require_account(new_governor, "new_governor")
     proposed_governor.set(new_governor)
     GovernanceTransferStartedEvent(
         {
@@ -1111,7 +1117,8 @@ def set_savings_contract(target_contract: str):
 @export
 def set_treasury_address(address: str):
     require_governor()
-    assert isinstance(address, str), "address must be a string."
+    if address != "":
+        require_account(address, "address")
     treasury_address.set(address)
 
 

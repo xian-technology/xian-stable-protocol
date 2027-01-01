@@ -22,7 +22,7 @@
       "name": "con_oracle",
       "role": "oracle",
       "path": "contracts/con_oracle.s.py",
-      "sha256": "6725f0bfdeadb4c27e0972b9adb9277167a0ab848d533c34c0547e02d69d435f",
+      "sha256": "76f524e4a71cc44de65bc95c3d041d694fdd6c19fa436b301db2fde5d9314e64",
       "deploy_order": 20,
       "default_chi": 40000
     },
@@ -38,7 +38,7 @@
       "name": "con_vaults",
       "role": "vaults",
       "path": "contracts/con_vaults.s.py",
-      "sha256": "3e848e09cd45386be24f72037fc1acbf645fcfbef075a3219613dc7462c0e75b",
+      "sha256": "ef03cf0c9f57957a06de1c826a99e4b601abc7a1e500c34e7fe5d7a37116aa05",
       "deploy_order": 40,
       "default_chi": 100000
     },
@@ -46,7 +46,7 @@
       "name": "con_psm",
       "role": "psm",
       "path": "contracts/con_psm.s.py",
-      "sha256": "b6dfaffba1399a2d9b63df5e16caa6bd7c1c5917cd5671b330f812b1aedc9df8",
+      "sha256": "cefd9d4fcaf9ee66878cfb7c19686cf429fbc203487d97283327b032c155ddf8",
       "deploy_order": 50,
       "default_chi": 40000
     }
